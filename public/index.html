@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Secure Authentication &amp; Session System</title>
+  <meta name="description" content="Enterprise-grade secure login system with bcrypt password hashing, SQL injection protection, session management, and TOTP two-factor authentication.">
+  <link rel="stylesheet" href="styles.css">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+</head>
+<body>
+  <div class="background-globes">
+    <div class="globe globe-1"></div>
+    <div class="globe globe-2"></div>
+  </div>
+
+  <header class="app-header">
+    <div class="header-container">
+      <div class="logo-area">
+        <div class="logo-icon">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            <path d="M12 8v4m0 4h.01"/>
+          </svg>
+        </div>
+        <div class="logo-text">
+          <h1>SecureAuth <span class="badge-v">v1.0</span></h1>
+          <p>Enterprise Security Architecture</p>
+        </div>
+      </div>
+
+      <div class="security-badges">
+        <span class="sec-badge"><span class="dot green"></span> Parameterized Queries (Anti-SQLi)</span>
+        <span class="sec-badge"><span class="dot blue"></span> bcrypt (Salt 12)</span>
+        <span class="sec-badge"><span class="dot purple"></span> TOTP 2FA</span>
+        <span class="sec-badge"><span class="dot yellow"></span> HttpOnly Sessions</span>
+      </div>
+
+      <nav class="nav-tabs">
+        <button class="nav-btn active" id="tab-login-btn" data-tab="login">Login</button>
+        <button class="nav-btn" id="tab-register-btn" data-tab="register">Register</button>
+        <button class="nav-btn hidden" id="tab-dashboard-btn" data-tab="dashboard">Dashboard</button>
+        <button class="nav-btn" id="tab-sqli-btn" data-tab="sqli">SQLi Inspector</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="main-content">
+    <div id="toast-container" class="toast-container"></div>
+
+    <!-- LOGIN SECTION -->
+    <section id="login-section" class="card-glass auth-card fade-in">
+      <div class="card-header">
+        <h2>Account Login</h2>
+        <p>Sign in to access your protected user session</p>
+      </div>
+
+      <form id="login-form">
+        <div class="form-group">
+          <label for="login-email">Email Address</label>
+          <div class="input-wrapper">
+            <input type="email" id="login-email" placeholder="user@example.com" required autocomplete="email">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="login-password">Password</label>
+          <div class="input-wrapper">
+            <input type="password" id="login-password" placeholder="••••••••••••" required autocomplete="current-password">
+            <button type="button" class="btn-toggle-pwd" id="toggle-login-pwd">Show</button>
+          </div>
+        </div>
+
+        <!-- Dynamic 2FA Code Field -->
+        <div id="2fa-input-group" class="form-group hidden fade-in">
+          <div class="banner-2fa">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/>
+              <path d="M7 11V7a5 5 0 0 1 10 0v4"/>
+            </svg>
+            <span>2FA Protection Enabled for this Account</span>
+          </div>
+          <label for="login-2fa">6-Digit Authenticator Code</label>
+          <div class="input-wrapper">
+            <input type="text" id="login-2fa" placeholder="123456" maxlength="6" pattern="[0-9]{6}" autocomplete="one-time-code">
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary" id="login-submit-btn">
+          <span>Authenticate &amp; Access</span>
+        </button>
+      </form>
+    </section>
+
+    <!-- REGISTER SECTION -->
+    <section id="register-section" class="card-glass auth-card hidden fade-in">
+      <div class="card-header">
+        <h2>Create Account</h2>
+        <p>Passwords are securely hashed using bcrypt prior to storage</p>
+      </div>
+
+      <form id="register-form">
+        <div class="form-group">
+          <label for="reg-fullname">Full Name</label>
+          <div class="input-wrapper">
+            <input type="text" id="reg-fullname" placeholder="Alex Morgan" required autocomplete="name">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="reg-email">Email Address</label>
+          <div class="input-wrapper">
+            <input type="email" id="reg-email" placeholder="alex@example.com" required autocomplete="email">
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="reg-password">Master Password</label>
+          <div class="input-wrapper">
+            <input type="password" id="reg-password" placeholder="Create strong password..." required autocomplete="new-password">
+            <button type="button" class="btn-toggle-pwd" id="toggle-reg-pwd">Show</button>
+          </div>
+
+          <!-- Password Strength Meter -->
+          <div class="strength-meter-container">
+            <div class="strength-bar-bg">
+              <div id="strength-bar" class="strength-bar" style="width: 0%;"></div>
+            </div>
+            <div class="strength-text">
+              <span>Password Strength:</span>
+              <strong id="strength-label">None</strong>
+            </div>
+          </div>
+
+          <ul class="strength-checklist" id="strength-checklist">
+            <li id="chk-length"><span class="chk-icon">✕</span> Min 8 characters</li>
+            <li id="chk-upper"><span class="chk-icon">✕</span> Uppercase letter (A-Z)</li>
+            <li id="chk-lower"><span class="chk-icon">✕</span> Lowercase letter (a-z)</li>
+            <li id="chk-number"><span class="chk-icon">✕</span> Number (0-9)</li>
+            <li id="chk-special"><span class="chk-icon">✕</span> Special char (!@#$%^&amp;*)</li>
+          </ul>
+        </div>
+
+        <div class="form-group">
+          <label for="reg-confirm">Confirm Password</label>
+          <div class="input-wrapper">
+            <input type="password" id="reg-confirm" placeholder="Re-enter password..." required autocomplete="new-password">
+          </div>
+        </div>
+
+        <button type="submit" class="btn btn-primary" id="register-submit-btn">
+          <span>Create Secure Account</span>
+        </button>
+      </form>
+    </section>
+
+    <!-- PROTECTED DASHBOARD SECTION -->
+    <section id="dashboard-section" class="card-glass dashboard-card hidden fade-in">
+      <div class="dashboard-header">
+        <div>
+          <h2>User Security Dashboard</h2>
+          <p>Protected Session Active &bull; <span id="dash-user-email" class="mono text-highlight">user@example.com</span></p>
+        </div>
+        <button class="btn btn-danger" id="btn-logout">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/>
+            <polyline points="16 17 21 12 16 7"/>
+            <line x1="21" y1="12" x2="9" y2="12"/>
+          </svg>
+          Logout Session
+        </button>
+      </div>
+
+      <div class="dashboard-grid">
+        <!-- Profile Card -->
+        <div class="dash-card">
+          <div class="card-title">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/>
+              <circle cx="12" cy="7" r="4"/>
+            </svg>
+            <h3>Profile Identity</h3>
+          </div>
+          <div class="info-row">
+            <span>Full Name:</span>
+            <strong id="dash-fullname">--</strong>
+          </div>
+          <div class="info-row">
+            <span>User ID:</span>
+            <span id="dash-userid" class="mono">--</span>
+          </div>
+          <div class="info-row">
+            <span>Account Created:</span>
+            <span id="dash-createdat">--</span>
+          </div>
+        </div>
+
+        <!-- 2FA Security Card -->
+        <div class="dash-card">
+          <div class="card-title">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+            </svg>
+            <h3>Two-Factor Auth (2FA)</h3>
+          </div>
+          <div class="info-row">
+            <span>Status:</span>
+            <span id="dash-2fa-status" class="status-pill disabled">Disabled</span>
+          </div>
+          <p class="card-desc">Protect your account using TOTP apps like Google Authenticator or Authy.</p>
+          <div id="2fa-actions-container">
+            <button class="btn btn-secondary btn-sm" id="btn-enable-2fa">
+              Enable 2FA Protection
+            </button>
+            <button class="btn btn-outline-danger btn-sm hidden" id="btn-disable-2fa">
+              Disable 2FA
+            </button>
+          </div>
+        </div>
+
+        <!-- Session Metadata Card -->
+        <div class="dash-card">
+          <div class="card-title">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <rect x="2" y="3" width="20" height="14" rx="2" ry="2"/>
+              <line x1="8" y1="21" x2="16" y2="21"/>
+              <line x1="12" y1="17" x2="12" y2="21"/>
+            </svg>
+            <h3>Session Info</h3>
+          </div>
+          <div class="info-row">
+            <span>Hashed Session ID:</span>
+            <span id="dash-session-id" class="mono text-sm">--</span>
+          </div>
+          <div class="info-row">
+            <span>Cookie Security:</span>
+            <span class="badge-success">HttpOnly + SameSite</span>
+          </div>
+          <div class="info-row">
+            <span>Session Expiration:</span>
+            <span id="dash-session-exp" class="text-sm">1 Hour Sliding</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Audit Logs Table -->
+      <div class="logs-section">
+        <div class="section-title-bar">
+          <h3>Security Audit Logs</h3>
+          <button class="btn btn-ghost btn-sm" id="btn-refresh-logs">Refresh Logs</button>
+        </div>
+        <div class="table-wrapper">
+          <table class="logs-table">
+            <thead>
+              <tr>
+                <th>Timestamp</th>
+                <th>Action</th>
+                <th>Status</th>
+                <th>IP Address</th>
+                <th>User Agent</th>
+              </tr>
+            </thead>
+            <tbody id="logs-table-body">
+              <tr>
+                <td colspan="5" class="text-center">Loading audit logs...</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- SQL INJECTION INSPECTOR SANDBOX -->
+    <section id="sqli-section" class="card-glass sandbox-card hidden fade-in">
+      <div class="card-header">
+        <h2>SQL Injection Protection Sandbox</h2>
+        <p>Interactive security analyzer demonstrating how Parameterized Queries neutralize SQL injection attacks.</p>
+      </div>
+
+      <div class="sandbox-grid">
+        <div class="sandbox-control-panel">
+          <div class="form-group">
+            <label for="sqli-input">Test Attack Payload</label>
+            <div class="input-wrapper">
+              <input type="text" id="sqli-input" value="' OR '1'='1" class="mono">
+            </div>
+            <div class="preset-buttons">
+              <span>Quick Presets:</span>
+              <button class="btn-preset" data-preset="' OR '1'='1">' OR '1'='1</button>
+              <button class="btn-preset" data-preset="admin'--">admin'--</button>
+              <button class="btn-preset" data-preset="' UNION SELECT 1,2,3--">' UNION SELECT...</button>
+              <button class="btn-preset" data-preset="user@example.com">Legit Email</button>
+            </div>
+          </div>
+
+          <div class="button-group">
+            <button class="btn btn-success" id="btn-sqli-safe">
+              Execute Parameterized Query (Secure)
+            </button>
+            <button class="btn btn-warning" id="btn-sqli-vuln">
+              Simulate Vulnerable String Query
+            </button>
+          </div>
+        </div>
+
+        <div class="sandbox-results-panel">
+          <div class="results-header">
+            <h4>Execution Analysis Output</h4>
+            <span id="sqli-mode-tag" class="status-pill blue">Ready</span>
+          </div>
+
+          <div class="code-block">
+            <div class="code-title">SQL Query Sent to Engine</div>
+            <pre id="sqli-query-display" class="mono">Select a mode above to run simulation...</pre>
+          </div>
+
+          <div class="code-block">
+            <div class="code-title">Result Rows &amp; Explanation</div>
+            <pre id="sqli-result-display" class="mono">-- Output will appear here --</pre>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 2FA SETUP MODAL -->
+  <div id="modal-2fa" class="modal-overlay hidden">
+    <div class="modal-card card-glass fade-in">
+      <div class="modal-header">
+        <h3>Enroll in Two-Factor Authentication</h3>
+        <button class="modal-close" id="btn-close-2fa-modal">&#x2715;</button>
+      </div>
+
+      <div class="modal-body">
+        <ol class="setup-steps">
+          <li>
+            Scan this QR code with your authenticator app (Google Authenticator, Authy, etc.):
+            <div class="qr-container">
+              <img id="qr-code-img" src="" alt="2FA QR Code">
+            </div>
+          </li>
+          <li>
+            Or enter this secret key manually:
+            <div class="secret-key-wrapper">
+              <code id="secret-key-text">Loading...</code>
+              <button class="btn btn-ghost btn-sm" id="btn-copy-secret">Copy</button>
+            </div>
+          </li>
+          <li>
+            Enter the 6-digit code generated by your app to verify setup:
+            <div class="form-group margin-top-10">
+              <input type="text" id="setup-2fa-code" placeholder="123456" maxlength="6" class="text-center mono" autocomplete="one-time-code">
+            </div>
+          </li>
+        </ol>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn btn-secondary" id="btn-cancel-2fa-modal">Cancel</button>
+        <button class="btn btn-primary" id="btn-confirm-2fa">Verify &amp; Enable 2FA</button>
+      </div>
+    </div>
+  </div>
+
+  <footer class="app-footer">
+    <p>Secure Authentication Architecture &bull; Express.js + SQLite + bcryptjs + Speakeasy</p>
+  </footer>
+
+  <script src="app.js"></script>
+</body>
+</html>

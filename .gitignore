@@ -1,0 +1,24 @@
+# Dependencies
+node_modules/
+
+# Database (auto-generated on first run)
+data/
+*.db
+*.db-journal
+
+# Environment variables
+.env
+.env.local
+.env.production
+
+# Logs
+*.log
+npm-debug.log*
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Editor
+.vscode/
+.idea/
